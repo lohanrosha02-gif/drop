@@ -1,0 +1,14 @@
+begin;
+create table public.drop_admins(user_id uuid primary key references auth.users(id) on delete cascade);
+create table public.drop_products(id uuid primary key default gen_random_uuid(),name text not null check(length(trim(name))>0),description text not null default '',price numeric(12,2) not null check(price>=0),kind text not null check(kind in ('affiliate','direct')),affiliate_url text check(affiliate_url is null or affiliate_url ~ '^https://'),image_url text check(image_url is null or image_url ~ '^https://'),stock integer not null default 0 check(stock>=0),active boolean not null default false,check(kind<>'affiliate' or affiliate_url is not null));
+alter table public.drop_admins enable row level security;
+alter table public.drop_products enable row level security;
+revoke all on public.drop_admins from anon,authenticated;
+grant select on public.drop_admins to authenticated;
+create policy admin_self on public.drop_admins for select to authenticated using(user_id=(select auth.uid()));
+revoke all on public.drop_products from anon,authenticated;
+grant select on public.drop_products to anon,authenticated;
+grant insert,update,delete on public.drop_products to authenticated;
+create policy catalog_read on public.drop_products for select to anon,authenticated using(active);
+create policy admin_manage on public.drop_products for all to authenticated using(exists(select 1 from public.drop_admins a where a.user_id=(select auth.uid()))) with check(exists(select 1 from public.drop_admins a where a.user_id=(select auth.uid())));
+commit;
